@@ -1,0 +1,39 @@
+name: Build SHAMBHU Android APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build SHAMBHU APK
+        run: |
+          PROJ_DIR=$(dirname "$(find . -name 'settings.gradle' | head -n 1)")
+          echo "Found project in: $PROJ_DIR"
+          cd "$PROJ_DIR"
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/SHAMBHU.apk"
+
+      - name: Upload SHAMBHU.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: SHAMBHU-Android-APK
+          path: SHAMBHU.apk
+          retention-days: 30
