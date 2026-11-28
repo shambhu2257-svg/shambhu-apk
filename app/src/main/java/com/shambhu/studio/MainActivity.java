@@ -1,6 +1,7 @@
 package com.shambhu.studio;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Intent;
@@ -32,16 +33,12 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.activity.OnBackPressedCallback;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AppCompatActivity;
-
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
 
     private static final String PREFS = "shambhu_prefs";
     private static final String KEY_URL = "server_url";
     private static final String DEFAULT_URL = "http://192.168.1.5:5000";
+    private static final int FILE_CHOOSER_REQ = 2257;
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -50,37 +47,13 @@ public class MainActivity extends AppCompatActivity {
     private FrameLayout fullscreenContainer;
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
-
     private ValueCallback<Uri[]> filePathCallback;
-    private ActivityResultLauncher<Intent> fileChooserLauncher;
     private long lastBackPress = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
-        fileChooserLauncher = registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    if (filePathCallback == null) return;
-                    Uri[] results = null;
-                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                        Intent data = result.getData();
-                        if (data.getClipData() != null) {
-                            int count = data.getClipData().getItemCount();
-                            results = new Uri[count];
-                            for (int i = 0; i < count; i++) {
-                                results[i] = data.getClipData().getItemAt(i).getUri();
-                            }
-                        } else if (data.getData() != null) {
-                            results = new Uri[]{data.getData()};
-                        }
-                    }
-                    filePathCallback.onReceiveValue(results);
-                    filePathCallback = null;
-                }
-        );
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#03040A"));
@@ -108,7 +81,12 @@ public class MainActivity extends AppCompatActivity {
         pill.setCornerRadius(dp(14));
         pill.setStroke(dp(1), Color.parseColor("#77F59E0B"));
         srvBtn.setBackground(pill);
-        srvBtn.setOnClickListener(v -> showServerUrlDialog(false));
+        srvBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showServerUrlDialog(false);
+            }
+        });
         FrameLayout.LayoutParams srvParams = new FrameLayout.LayoutParams(dp(34), dp(24));
         srvParams.gravity = Gravity.TOP | Gravity.END;
         srvParams.setMargins(0, dp(56), dp(10), 0);
@@ -128,32 +106,52 @@ public class MainActivity extends AppCompatActivity {
         setContentView(root);
         setupWebView();
 
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (customView != null) {
-                    hideCustomView();
-                    return;
-                }
-                if (webView.canGoBack()) {
-                    webView.goBack();
-                } else {
-                    long now = System.currentTimeMillis();
-                    if (now - lastBackPress < 1800) {
-                        finish();
-                    } else {
-                        lastBackPress = now;
-                        Toast.makeText(MainActivity.this, "Press back again to exit SHAMBHU", Toast.LENGTH_SHORT).show();
-                    }
-                }
-            }
-        });
-
         String savedUrl = getSavedUrl();
         if (savedUrl == null || savedUrl.isEmpty()) {
             showServerUrlDialog(true);
         } else {
             loadServer(savedUrl);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == FILE_CHOOSER_REQ) {
+            if (filePathCallback == null) return;
+            Uri[] results = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int count = data.getClipData().getItemCount();
+                    results = new Uri[count];
+                    for (int i = 0; i < count; i++) {
+                        results[i] = data.getClipData().getItemAt(i).getUri();
+                    }
+                } else if (data.getData() != null) {
+                    results = new Uri[]{data.getData()};
+                }
+            }
+            filePathCallback.onReceiveValue(results);
+            filePathCallback = null;
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (customView != null) {
+            hideCustomView();
+            return;
+        }
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            long now = System.currentTimeMillis();
+            if (now - lastBackPress < 1800) {
+                super.onBackPressed();
+            } else {
+                lastBackPress = now;
+                Toast.makeText(this, "Press back again to exit SHAMBHU", Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
@@ -202,7 +200,7 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
-            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
+            public boolean onShowFileChooser(WebView wv, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePathCallback != null) {
                     filePathCallback.onReceiveValue(null);
                 }
@@ -210,7 +208,7 @@ public class MainActivity extends AppCompatActivity {
                 try {
                     Intent intent = params.createIntent();
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
-                    fileChooserLauncher.launch(intent);
+                    startActivityForResult(intent, FILE_CHOOSER_REQ);
                     return true;
                 } catch (Exception e) {
                     filePathCallback = null;
@@ -300,9 +298,12 @@ public class MainActivity extends AppCompatActivity {
         retryBtn.setText("Retry Connection");
         retryBtn.setTextColor(Color.WHITE);
         retryBtn.setBackgroundColor(Color.parseColor("#F59E0B"));
-        retryBtn.setOnClickListener(v -> {
-            errorOverlay.setVisibility(View.GONE);
-            loadServer(getSavedUrl());
+        retryBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                errorOverlay.setVisibility(View.GONE);
+                loadServer(getSavedUrl());
+            }
         });
         box.addView(retryBtn);
 
@@ -313,7 +314,12 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(12);
-        changeBtn.setOnClickListener(v -> showServerUrlDialog(false));
+        changeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showServerUrlDialog(false);
+            }
+        });
         box.addView(changeBtn, lp);
 
         return box;
@@ -359,11 +365,14 @@ public class MainActivity extends AppCompatActivity {
                 .setMessage("Apne laptop ka IP:5000 (ya Cloudflare HTTPS link) daalein:")
                 .setView(input)
                 .setCancelable(!isFirstTime)
-                .setPositiveButton("Connect", (d, w) -> {
-                    String val = input.getText().toString().trim();
-                    if (!val.isEmpty()) {
-                        saveUrl(val);
-                        loadServer(getSavedUrl());
+                .setPositiveButton("Connect", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        String val = input.getText().toString().trim();
+                        if (!val.isEmpty()) {
+                            saveUrl(val);
+                            loadServer(getSavedUrl());
+                        }
                     }
                 });
         if (!isFirstTime) {
