@@ -82,7 +82,6 @@ public class MainActivity extends AppCompatActivity {
                 }
         );
 
-        // Root layout built cleanly in Java (zero XML layout bloat)
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#03040A"));
 
@@ -91,7 +90,6 @@ public class MainActivity extends AppCompatActivity {
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Top loading bar
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(100);
         progressBar.setVisibility(View.GONE);
@@ -100,7 +98,6 @@ public class MainActivity extends AppCompatActivity {
         pbParams.gravity = Gravity.TOP;
         root.addView(progressBar, pbParams);
 
-        // Discreet floating Server URL button (top-right, long-press or tap when needed)
         TextView srvBtn = new TextView(this);
         srvBtn.setText("IP");
         srvBtn.setTextColor(Color.parseColor("#FDE047"));
@@ -117,13 +114,11 @@ public class MainActivity extends AppCompatActivity {
         srvParams.setMargins(0, dp(56), dp(10), 0);
         root.addView(srvBtn, srvParams);
 
-        // Offline / Server Error Overlay
         errorOverlay = buildErrorOverlay();
         errorOverlay.setVisibility(View.GONE);
         root.addView(errorOverlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        // Fullscreen video container
         fullscreenContainer = new FrameLayout(this);
         fullscreenContainer.setBackgroundColor(Color.BLACK);
         fullscreenContainer.setVisibility(View.GONE);
@@ -133,7 +128,6 @@ public class MainActivity extends AppCompatActivity {
         setContentView(root);
         setupWebView();
 
-        // Hardware Back Button handling
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
@@ -326,10 +320,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showOfflineScreen(String url) {
-        errorSubtitle.setText("Connect nahi ho paya: " + (url == null ? "" : url) +
-                "
-
-Laptop par 'python app.py' chalayein aur check karein phone & laptop same Wi-Fi par hain.");
+        errorSubtitle.setText("Connect nahi ho paya: " + (url == null ? "" : url) + "\n\nLaptop par 'python app.py' chalayein aur check karein phone & laptop same Wi-Fi par hain.");
         errorOverlay.setVisibility(View.VISIBLE);
     }
 
